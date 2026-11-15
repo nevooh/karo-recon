@@ -317,8 +317,9 @@ window.prAsk = async function () {
     '<p>This moves every student at once. It cannot be undone, and it can only be run once for ' + esc(y) + '.</p>' + problems +
     '<ul><li><span>Promoting</span><b>' + t.promote + '</b></li><li><span>Repeating</span><b>' + t.repeat + '</b></li><li><span>Leaving school</span><b>' + t.leave + '</b></li><li><span>Graduating</span><b>' + t.graduate + '</b></li></ul>' +
     (box ? '<div class="pr-sumbox">' + box + '</div>' : '') +
-    '<div class="acts"><button type="button" class="pr-btn" onclick="prCloseDialog()">Cancel</button><button type="button" class="pr-btn go" id="prRunGo" onclick="prRun()"' + (problems ? ' disabled' : '') + '>Run promotion</button></div>';
-  const go = document.getElementById('prRunGo'); if (go && !go.disabled) go.focus();
+    (problems ? '' : '<div style="margin:14px 0 4px"><label style="display:block;font-size:12.5px;margin-bottom:6px">To run it, type <b>PROMOTE</b></label><input type="text" id="prWord" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="PROMOTE" style="font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:180px" oninput="prWordCheck(this)"></div>') +
+    '<div class="acts"><button type="button" class="pr-btn" onclick="prCloseDialog()">Cancel</button><button type="button" class="pr-btn go" id="prRunGo" onclick="prRun()" disabled>Run promotion</button></div>';
+  const wd = document.getElementById('prWord'); if (wd) wd.focus();
 };
 // After a run: what happened, and what the admin should do next (fees lock once a term starts).
 function prDone(r, nextYear) {
@@ -333,7 +334,9 @@ function prDone(r, nextYear) {
     '<div class="acts"><button type="button" class="pr-btn go" id="prDoneOk" onclick="prCloseDialog()">OK</button></div>';
   requestAnimationFrame(function () { x.back.classList.add('show'); x.dlg.classList.add('show'); const b = document.getElementById('prDoneOk'); if (b) b.focus(); });
 }
+window.prWordCheck = function (inp) { const b = document.getElementById('prRunGo'); if (b) b.disabled = inp.value.trim().toUpperCase() !== 'PROMOTE'; };
 window.prRun = async function () {
+  const wd = document.getElementById('prWord'); if (wd && wd.value.trim().toUpperCase() !== 'PROMOTE') return;   // the word is needed, not only a click
   if (pr.running) return; pr.running = true;
   const btn = document.getElementById('prRunGo'); if (btn) { btn.disabled = true; btn.textContent = 'Running...'; }
   const decisions = prDecisionsPayload();

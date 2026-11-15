@@ -224,9 +224,9 @@ async function stAct(kind, id) {
   if (kind === 'transfer') {
     const admins = (st.list || []).filter(function (x) { return x.role === 'admin' && x.status === 'active' && !x.is_owner; });
     if (!admins.length) { await stDialog({ title: 'Hand over Main Admin role', intro: 'The new Main Admin must already be an active Admin. Add or promote an Admin first, then come back.', okText: 'OK', noCancel: true }); return; }
-    r = await stDialog({ title: 'Hand over Main Admin role', intro: 'The new Main Admin becomes the one person nobody can remove, and you become an ordinary Admin. Type your password to confirm.',
-      fields: [{ id: 'to', label: 'New Main Admin', type: 'select', value: admins[0].id, options: admins.map(function (x) { return [x.id, x.full_name + ' (' + x.email + ')']; }) }, { id: 'password', label: 'Your password', type: 'password', autocomplete: 'current-password' }],
-      okText: 'Hand over', danger: true, run: function (v) { return Api.post(stBase() + '/transfer-ownership', { to_staff_id: Number(v.to), password: v.password }); } });
+    r = await stDialog({ title: 'Hand over Main Admin role', intro: 'The new Main Admin becomes the one person nobody can remove, and you become an ordinary Admin. Type your password and the word HANDOVER to confirm.',
+      fields: [{ id: 'to', label: 'New Main Admin', type: 'select', value: admins[0].id, options: admins.map(function (x) { return [x.id, x.full_name + ' (' + x.email + ')']; }) }, { id: 'password', label: 'Your password', type: 'password', autocomplete: 'current-password' }, { id: 'word', label: 'Type HANDOVER to confirm', placeholder: 'HANDOVER' }],
+      okText: 'Hand over', danger: true, run: function (v) { if (String(v.word || '').trim().toUpperCase() !== 'HANDOVER') throw new Error('Please type HANDOVER to continue.'); return Api.post(stBase() + '/transfer-ownership', { to_staff_id: Number(v.to), password: v.password }); } });
     if (r) { stToast('Main Admin role handed over.'); await stLoad(); } return;
   }
 }
