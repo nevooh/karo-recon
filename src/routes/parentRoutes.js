@@ -17,6 +17,8 @@
 //   POST /api/parent/children/:studentId/pay/:requestId/cancel -> { ok, cancelled }  stop waiting now (a late payment is still booked)
 const express = require('express');
 const { requireParent } = require('../middleware/parentAuth');
+const { generateParentToken } = require('../security/auth');
+const { recordConsent } = require('../services/consent');
 const parentAuth = require('../services/parentAuth');
 const portal = require('../services/parentPortal');
 
@@ -44,17 +46,25 @@ function ipLimited(ip) {
 
 router.post('/otp', wrap(async (req, res) => {
   if (ipLimited(req.ip)) return res.status(429).json({ error: 'Too many requests from this connection. Please try again later.' });
-  res.json(await parentAuth.requestCode((req.body || {}).phone));
+  const b = req.body || {};
+  res.json(await parentAuth.requestCode(b.phone, {}, { resend: b.resend === true }));
 }));
 
 router.post('/verify', wrap(async (req, res) => {
   const b = req.body || {};
-  res.json(await parentAuth.verifyCode(b.phone, b.code));
+  const out = await parentAuth.verifyCode(b.phone, b.code);
+  // Signing in means the parent saw "By continuing you agree to the Terms and Privacy Notice": keep proof of it (once per version).
+  await recordConsent({ kind: 'parent_terms', subject: out.phone, ip: req.ip, userAgent: req.headers['user-agent'] });
+  res.json(out);
 }));
 
 router.post('/logout', requireParent, wrap(async (req, res) => { res.json(await parentAuth.signOutEverywhere(req.parent.phone)); }));
 
-router.get('/me', requireParent, wrap(async (req, res) => { res.json(await portal.listChildren(req.parent.phone)); }));
+// Opening the portal renews the sign-in for another PARENT_DAYS, so a parent who comes back within that time is never sent a code (an SMS) again.
+router.get('/me', requireParent, wrap(async (req, res) => {
+  const me = await portal.listChildren(req.parent.phone);
+  res.json({ ...me, token: generateParentToken({ phone: req.parent.phone, tv: req.parent.tv }) });
+}));
 
 router.get('/children/:studentId', requireParent, wrap(async (req, res) => {
   res.json(await portal.getHome(req.parent.phone, req.params.studentId));

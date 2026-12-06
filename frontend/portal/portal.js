@@ -61,8 +61,17 @@
   var VIA = { mpesa: 'M-Pesa', bank: 'Bank', cash: 'Cash' };
 
   /* ---------- sign in ---------- */
+  /* Some phones reload this page while the parent is away reading the text. Remember that a code was just sent, so the page comes back to the
+     code screen (and does not ask for a second code, which would cancel the first). */
+  function rememberPending(r) { if (r && r.expires_in) store.set('karo_pending', JSON.stringify({ phone: S.phone, until: Date.now() + r.expires_in * 1000 })); }
+  function pending() {
+    try { var p = JSON.parse(store.get('karo_pending') || 'null'); if (p && p.phone && p.until - Date.now() > 5000) return p; } catch (e) { /* none */ }
+    store.del('karo_pending'); return null;
+  }
   function showLogin(msg) {
     show('app', false); show('tabs', false); show('login', true);
+    var p = !msg && pending();
+    if (p) { S.phone = p.phone; return loginCode({ expires_in: Math.round((p.until - Date.now()) / 1000) }); }
     loginPhone(msg || '');
   }
   function loginPhone(msg) {
@@ -71,7 +80,7 @@
       '<label for="lp">Phone number</label><div class="field"><span>+254</span><input id="lp" inputmode="numeric" autocomplete="tel-national" placeholder="712 345 678" maxlength="11" value="' + esc(spaced(S.phone || '')) + '"></div>' +
       '<div class="digits" id="ldig"></div><div class="err" id="lerr">' + esc(msg || '') + '</div>' +
       '<button class="btn navy" id="lgo" disabled>Send me a code</button>' +
-      '<div class="fine">We will text you a 6-digit code. No password to remember.</div>';
+      '<div class="fine">We will text you a 6-digit code. No password to remember.<br>By continuing you agree to the <a href="/terms/" target="_blank" rel="noopener">Terms</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Notice</a>.</div>';
     bindPhone($('lp'), function (d) { S.phone = d; $('ldig').innerHTML = digitsNote(d); $('lgo').disabled = d.length !== NEED; $('lerr').textContent = ''; });
     $('lerr').textContent = msg || '';
     $('lgo').onclick = sendCode;
@@ -82,7 +91,7 @@
     var btn = $('lgo');
     if (S.phone.length !== NEED) { $('lerr').textContent = 'Enter all 9 digits of the number you gave the school.'; return; }
     btn.disabled = true; $('lerr').textContent = '';
-    try { var r = await api('POST', '/otp', { phone: fullPhone(S.phone) }); loginCode(r); }
+    try { var r = await api('POST', '/otp', { phone: fullPhone(S.phone) }); rememberPending(r); loginCode(r); }
     catch (e) { $('lerr').textContent = e.message; btn.disabled = S.phone.length !== NEED; }
   }
   var codeTimer = null;
@@ -110,10 +119,10 @@
       el.onkeydown = function (e) { if (e.key === 'Backspace' && !el.value && ins[k - 1]) ins[k - 1].focus(); if (e.key === 'Enter') verify(); };
     });
     $('lgo').onclick = verify;
-    $('lother').onclick = function () { clearInterval(codeTimer); loginPhone(''); };
+    $('lother').onclick = function () { clearInterval(codeTimer); store.del('karo_pending'); loginPhone(''); };
     $('lagain').onclick = async function () {
       if (this.disabled) return; this.disabled = true;
-      try { var x = await api('POST', '/otp', { phone: fullPhone(S.phone) }); loginCode(x); toast('A new code was sent.'); }
+      try { var x = await api('POST', '/otp', { phone: fullPhone(S.phone), resend: true }); rememberPending(x); loginCode(x); toast('A new code was sent.'); }
       catch (e) { $('lerr').textContent = e.message; this.disabled = false; }
     };
     function tick() {
@@ -140,7 +149,7 @@
     verifying = true; $('lgo').disabled = true; $('lerr').textContent = '';
     try {
       var r = await api('POST', '/verify', { phone: fullPhone(S.phone), code: code });
-      clearInterval(codeTimer); S.token = r.token; store.set('karo_parent_token', r.token);
+      clearInterval(codeTimer); store.del('karo_pending'); S.token = r.token; store.set('karo_parent_token', r.token);
       await start();
     } catch (e) {
       if ($('lerr')) {
@@ -161,6 +170,7 @@
   /* ---------- start ---------- */
   async function start() {
     S.me = await api('GET', '/me');
+    if (S.me.token) { S.token = S.me.token; store.set('karo_parent_token', S.me.token); delete S.me.token; }     // the sign-in is renewed each time the portal opens
     S.c = {}; S.cur = 0; S.tab = 'home'; S.filter = 'all';
     if (!S.phone) S.phone = phoneDigits(S.me.phone);
     show('login', false); show('app', true); show('tabs', true);

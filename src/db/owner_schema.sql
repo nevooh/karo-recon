@@ -28,6 +28,20 @@ CREATE TABLE IF NOT EXISTS school_applications (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Who accepted which Terms / Privacy Notice, and when. kind: 'parent_terms' (subject = phone), 'apply_terms' (subject = application id).
+CREATE TABLE IF NOT EXISTS consents (
+  id SERIAL PRIMARY KEY,
+  kind TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  version TEXT NOT NULL,
+  ip TEXT,
+  user_agent TEXT,
+  accepted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_consents_lookup ON consents (kind, subject, version);
+ALTER TABLE school_applications ADD COLUMN IF NOT EXISTS terms_version TEXT;
+ALTER TABLE school_applications ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;
+
 -- A paused school: its staff cannot sign in. Payments keep being recorded.
 ALTER TABLE schools ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ;
 

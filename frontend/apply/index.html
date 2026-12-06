@@ -31,6 +31,7 @@ button[disabled]{opacity:.6;cursor:default}
 .done h2{font:700 24px 'Fraunces',serif;margin:0 0 10px}
 .done p{color:var(--muted);margin:0 0 18px}
 .done a{color:var(--teal);font-weight:600}
+.agree{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14px;color:var(--muted);margin:2px 0 14px}.agree input{width:auto;margin:3px 0 0;flex:none}.agree a{color:var(--teal)}
 </style></head><body>
 <div class="wrap">
   <div class="top"><div class="brand">Karo Recon</div><a href="/">&larr; Back</a></div>
@@ -66,9 +67,10 @@ button[disabled]{opacity:.6;cursor:default}
       <label for="message">Anything we should know? <span class="hint">(optional)</span></label>
       <textarea id="message" name="message" maxlength="500" placeholder="For example: your bank is not in the list, or you collect fees in more than one account."></textarea>
       <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="agree"><input type="checkbox" name="agree" id="agree"> <span>I have read the <a href="/terms/" target="_blank" rel="noopener">Terms of Use</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Notice</a>, and agree that Zuvy Technologies may use these details to contact me about Karo Recon.</span></label>
       <div class="err" id="err" role="alert"></div>
       <button type="submit" id="go">Send application</button>
-      <p class="note">We use these details only to contact you about Karo Recon.</p>
+      <p class="note">Your agreement to the full Services Agreement is a separate step: we send it to you before anything starts.</p>
     </form>
   </div>
 </div>
@@ -81,6 +83,7 @@ button[disabled]{opacity:.6;cursor:default}
     if (!body.school_name.trim() || !body.contact_name.trim()) { err.textContent = 'Please fill in the school name and your name.'; return; }
     if (!/^\+?[0-9 ()-]{9,20}$/.test(body.phone.trim())) { err.textContent = 'Please check the phone number.'; return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) { err.textContent = 'Please check the email address.'; return; }
+    if (!document.getElementById('agree').checked) { err.textContent = 'Please tick the box to accept the Terms and Privacy Notice.'; return; }
     go.disabled = true; go.textContent = 'Sending...';
     fetch('/api/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })

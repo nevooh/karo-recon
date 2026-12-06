@@ -61,7 +61,7 @@ function verifyPinToken(token) {
 
 // A parent's sign-in. A parent is a phone number, not a staff member, so this token has its own "purpose" and the
 // staff checks (requireAuth) can never accept it, and the parent check can never accept a staff token.
-const PARENT_DAYS = 14;
+const PARENT_DAYS = 90;     // renewed every time the portal is opened (GET /me hands back a fresh token), so an active parent is not asked for a code again
 function generateParentToken({ phone, tv = 0 }) {
   requireSecret();
   return jwt.sign({ phone, tv, purpose: 'parent' }, JWT_SECRET, { expiresIn: PARENT_DAYS * 24 * 3600 });

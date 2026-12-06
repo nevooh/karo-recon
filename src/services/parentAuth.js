@@ -3,7 +3,7 @@
  *
  *   requestCode   asks for a code. The answer is ALWAYS the same ("if this number is registered..."), so nobody can use
  *                 it to find out which phones are on file. At most no limit on codes per phone (the connection limit in parentRoutes.js still applies).
- *   verifyCode    checks the code and hands back a sign-in token (14 days). 5 wrong tries in a row lock that phone for
+ *   verifyCode    checks the code and hands back a sign-in token (90 days, renewed each time the portal is opened). 5 wrong tries in a row lock that phone for
  *                 15 minutes (same lock as the staff login, services/lock.js).
  *   signOutEverywhere  makes every token of this phone stop working.
  *
@@ -11,7 +11,7 @@
  * An unregistered number is told so plainly (404) - the owner chose this over hiding which numbers are registered.
  * No limit on codes per phone; the 20-requests-an-hour limit per connection (routes/parentRoutes.js) still applies.
  * Only a phone that is a contact of at least one student in school can sign in (see parentPortal.phoneHasChildren).
- * The code is never stored: only a fingerprint (HMAC with the server secret), and each new code kills the older ones.
+ * The code is never stored: only a fingerprint (HMAC with the server secret), and each new code kills the older ones. A request made while a sent code is still valid sends nothing and reuses it (unless it is a "send again").
  */
 const crypto = require('crypto');
 const { pool } = require('../db/db');
@@ -21,7 +21,7 @@ const { lockedMinutes, recordFailure, clearFailures } = require('./lock');
 const { generateParentToken } = require('../security/auth');
 const { phoneHasChildren } = require('./parentPortal');
 
-const CODE_MINUTES = 2;
+const CODE_MINUTES = 5;      // long enough to read the text, come back to the page and type it
 const MAX_FAILS = 5, LOCK_MINUTES = 15;
 
 function refuse(message, status = 400) { const e = new Error(message); e.status = status; return e; }
@@ -36,7 +36,7 @@ function secret() {
 const fingerprint = (phone, code) => crypto.createHmac('sha256', secret()).update('parent-otp:' + phone + ':' + code).digest('hex');
 const safeEqual = (a, b) => { const x = Buffer.from(String(a)); const y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
-async function requestCode(phoneInput, deps = {}) {
+async function requestCode(phoneInput, deps = {}, opts = {}) {
   const db = deps.pool || pool;
   const phone = cleanPhone(phoneInput);
   const reply = { ok: true, message: 'A sign-in code has been sent to your phone.', expires_in: CODE_MINUTES * 60 };
@@ -47,6 +47,13 @@ async function requestCode(phoneInput, deps = {}) {
   if (!known) {
     console.log(`[portal sign-in] ${phone} asked for a code, but no student who is in school has this number as a contact. Nothing sent.`);
     throw refuse('This phone number is not registered with any school. Use the number you gave the school, or ask the school to add it as a parent contact.', 404);
+  }
+
+  // A code that was sent a moment ago and has not run out is still good. Some phones reload the page when the parent goes to read the
+  // text, so the portal asks again: do NOT send a second SMS (it would cancel the first one and cost money). "Send again" (opts.resend) always sends.
+  if (!opts.resend && !devMode()) {
+    const live = (await db.query(`SELECT EXTRACT(EPOCH FROM (expires_at - NOW()))::int AS left FROM parent_otps WHERE phone = $1 AND used_at IS NULL AND expires_at > NOW() ORDER BY id DESC LIMIT 1`, [phone])).rows[0];
+    if (live && live.left > 5) return { ...reply, message: 'The code we sent is still valid. Enter it below.', expires_in: live.left, reused: true };
   }
 
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');

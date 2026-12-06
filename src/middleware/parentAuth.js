@@ -16,7 +16,7 @@ async function requireParent(req, res, next) {
   try {
     const r = await pool.query('SELECT token_version FROM parent_accounts WHERE phone = $1', [p.phone]);
     if (!r.rows[0] || r.rows[0].token_version !== (p.tv || 0)) return res.status(401).json({ error: 'Your sign-in has expired. Please sign in again.' });
-    req.parent = { phone: p.phone };
+    req.parent = { phone: p.phone, tv: p.tv || 0 };
     next();
   } catch (err) { next(err); }
 }
