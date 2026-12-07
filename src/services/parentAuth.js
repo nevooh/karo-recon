@@ -2,14 +2,14 @@
  * Parent sign-in: phone number + a 6-digit code sent by text message. No passwords for parents to forget.
  *
  *   requestCode   asks for a code. The answer is ALWAYS the same ("if this number is registered..."), so nobody can use
- *                 it to find out which phones are on file. At most no limit on codes per phone (the connection limit in parentRoutes.js still applies).
+ *                 it to find out which phones are on file. At most 8 codes an hour per phone, plus the per-connection limit in parentRoutes.js.
  *   verifyCode    checks the code and hands back a sign-in token (90 days, renewed each time the portal is opened). 5 wrong tries in a row lock that phone for
  *                 15 minutes (same lock as the staff login, services/lock.js).
  *   signOutEverywhere  makes every token of this phone stop working.
  *
 
  * An unregistered number is told so plainly (404) - the owner chose this over hiding which numbers are registered.
- * No limit on codes per phone; the 20-requests-an-hour limit per connection (routes/parentRoutes.js) still applies.
+ * At most 8 codes an hour per phone (PARENT_OTP_PHONE_LIMIT), and a limit per connection (routes/parentRoutes.js).
  * Only a phone that is a contact of at least one student in school can sign in (see parentPortal.phoneHasChildren).
  * The code is never stored: only a fingerprint (HMAC with the server secret), and each new code kills the older ones. A request made while a sent code is still valid sends nothing and reuses it (unless it is a "send again").
  */
@@ -55,6 +55,11 @@ async function requestCode(phoneInput, deps = {}, opts = {}) {
     const live = (await db.query(`SELECT EXTRACT(EPOCH FROM (expires_at - NOW()))::int AS left FROM parent_otps WHERE phone = $1 AND used_at IS NULL AND expires_at > NOW() ORDER BY id DESC LIMIT 1`, [phone])).rows[0];
     if (live && live.left > 5) return { ...reply, message: 'The code we sent is still valid. Enter it below.', expires_in: live.left, reused: true };
   }
+
+  // One phone can only be sent so many codes an hour, so nobody can fill a parent's inbox (and your SMS bill) by pressing "send again".
+  // A real parent needs 1-3; 8 leaves room for bad network. Change it with PARENT_OTP_PHONE_LIMIT in .env.
+  const sentLastHour = Number((await db.query(`SELECT COUNT(*) AS n FROM parent_otps WHERE phone = $1 AND created_at > NOW() - INTERVAL '1 hour'`, [phone])).rows[0].n);
+  if (sentLastHour >= (Number(process.env.PARENT_OTP_PHONE_LIMIT) || 8)) throw refuse('Too many codes were sent to this number. Please wait a while, then try again.', 429);
 
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   await db.query(`UPDATE parent_otps SET used_at = NOW() WHERE phone = $1 AND used_at IS NULL`, [phone]);     // a new code kills the old ones

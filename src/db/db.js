@@ -19,6 +19,9 @@ const isLocalDb = dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1') || 
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
+  max: Number(process.env.DB_POOL_MAX) || 20,       // connections shared by every request; keep it under your database's own limit
+  connectionTimeoutMillis: 10000,                    // if every connection is busy, fail after 10 s instead of waiting forever
+  idleTimeoutMillis: 30000,
   // Neon/Supabase/Render all require SSL for external connections; a local
   // Postgres install does not support SSL at all by default. Missing
   // DATABASE_URL entirely is treated as "local dev", not "needs SSL" -

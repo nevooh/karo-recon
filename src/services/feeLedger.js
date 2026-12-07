@@ -164,8 +164,8 @@ async function applyPayment(studentId, termId, amount, db = pool) {
  * computed from the ledger instead of a flat column - this is what
  * ingest.js hands to the matching engine.
  */
-async function getStudentsWithOutstanding(schoolId, termId) {
-  const result = await pool.query(
+async function getStudentsWithOutstanding(schoolId, termId, db = pool) {
+  const result = await db.query(
     `SELECT s.*, COALESCE(
        stl.opening_balance + stl.fees_charged - stl.amount_paid, 0
      ) AS balance

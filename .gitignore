@@ -3,3 +3,4 @@ node_modules
 node
 *.zip
 *.zip
+.karo-backup-*

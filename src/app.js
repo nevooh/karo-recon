@@ -41,6 +41,8 @@ const app = express();
 app.set('trust proxy', 1);
 // rawBody is kept because KCB signs the exact bytes it sends, and the
 // signature can only be checked against those exact bytes.
+// the student import sends a whole class list in one request
+app.use('/api/schools/:schoolId/students/import', express.json({ limit: '8mb' }));
 app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 
 app.use('/webhooks', webhookRoutes);

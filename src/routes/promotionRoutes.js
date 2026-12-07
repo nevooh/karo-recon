@@ -9,7 +9,7 @@ const express = require('express');
 const { pool } = require('../db/db');
 const { requireAuth, requireSameSchool } = require('../middleware/auth');
 const {
-  planPromotion, promoteSchool, getPromotionRun, getSchoolActiveYear, getRepeatStreamOptions,
+  ensureAcademicYear, planPromotion, promoteSchool, getPromotionRun, getSchoolActiveYear, getRepeatStreamOptions,
   checkPromotionReady, summarizePlan,
 } = require('../services/promotion');
 
@@ -36,7 +36,8 @@ router.get('/schools/:schoolId/promotion/preview', async (req, res) => {
     : await getSchoolActiveYear(schoolId);
   if (!outgoing) return res.json({ outgoing: null });
 
-  const incoming = (await pool.query('SELECT id, year FROM academic_years WHERE year = $1', [outgoing.year + 1])).rows[0] || null;
+  // next year and its Term 1-3 slots are made automatically if missing (no dates: the school sets those)
+  const incoming = await ensureAcademicYear(outgoing.year + 1);
   const run = await getPromotionRun(schoolId, outgoing.id);
   const classes = await enabledClasses(schoolId);
   const plan = await planPromotion({ schoolId, outgoingAcademicYearId: outgoing.id });
@@ -113,8 +114,10 @@ router.post('/schools/:schoolId/promotion/execute', requireAdmin, async (req, re
   const b = req.body || {};
   const decisions = await checkDecisions(schoolId, b.decisions);
   try {
+    const og = (await pool.query('SELECT year FROM academic_years WHERE id = $1', [Number(b.outgoing_academic_year_id)])).rows[0];
+    const nx = og ? await ensureAcademicYear(og.year + 1) : null;
     const r = await promoteSchool({
-      outgoingAcademicYearId: Number(b.outgoing_academic_year_id), incomingAcademicYearId: Number(b.incoming_academic_year_id),
+      outgoingAcademicYearId: Number(b.outgoing_academic_year_id), incomingAcademicYearId: nx ? nx.id : Number(b.incoming_academic_year_id),
       schoolId, decisions, staffId: req.staff.staffId,
     });
     res.json({ ok: true, promoted: r.promoted.length, repeating: r.repeating.length, left: r.leftOrTransferred.length, graduated: r.graduated.length });

@@ -10,7 +10,7 @@ const PAGE = 40;
 const GROUPS = [['money', 'Money'], ['students', 'Students'], ['fees', 'Fees & terms'], ['staff', 'Staff & access'], ['setup', 'Setup'], ['signins', 'Sign-ins']];
 const GROUP_OF = {
   manual_payment_added: 'money', manual_payment_reversed: 'money', payment_confirmed: 'money', payment_rejected: 'money', stk_payment_received: 'money',
-  student_admitted: 'students', student_updated: 'students', student_marked_left: 'students', student_returned: 'students', students_moved: 'students', school_promoted: 'students',
+  student_admitted: 'students', students_imported: 'students', student_updated: 'students', student_marked_left: 'students', student_returned: 'students', students_moved: 'students', school_promoted: 'students',
   fees_set: 'fees', fees_copied: 'fees', optional_prices_set: 'fees', optional_fee_name_added: 'fees', optional_fee_name_removed: 'fees', optional_fee_dropped: 'fees', terms_set: 'fees', term_billed: 'fees',
   staff_invited: 'staff', invite_resent: 'staff', staff_joined: 'staff', staff_role_changed: 'staff', staff_suspended: 'staff', staff_reactivated: 'staff', staff_name_changed: 'staff', staff_email_change_requested: 'staff', staff_email_changed: 'staff',
   ownership_transferred: 'staff', password_changed: 'staff', password_set: 'staff', password_reset_requested: 'staff', password_reset_sent: 'staff', password_reset_done: 'staff', staff_created: 'staff', login_failed: 'staff', login_locked: 'staff',
@@ -61,6 +61,7 @@ function describe(action, d, ctx) {
     case 'manual_payment_reversed': return out('reversed the ' + kes(d.amount) + ' payment for ' + stu(sid), [d.receipt_no && 'Receipt ' + d.receipt_no, d.term, d.reason && 'Reason: ' + d.reason].filter(Boolean).join(' · '), { studentId: sid });
     case 'payment_confirmed': return out('confirmed ' + kes(d.amount) + (d.payer ? ' from ' + d.payer : '') + ' to ' + stu(sid), d.source ? 'via ' + d.source : null, { studentId: sid });
     case 'payment_rejected': return out('rejected ' + kes(d.amount) + (d.payer ? ' from ' + d.payer : ''), d.source ? 'via ' + d.source : null);
+    case 'students_imported': return out('imported ' + plural(num(d.added), 'student') + (d.class ? ' into ' + d.class : '') + ' from a file', [num(d.skipped) ? plural(num(d.skipped), 'row') + ' skipped (already in school)' : '', num(d.failed) ? plural(num(d.failed), 'row') + ' rejected' : '', d.file_name || ''].filter(Boolean).join(' · ') || null);
     case 'student_admitted': return out('admitted ' + stu(sid) + (d.class ? ' to ' + d.class + (d.stream ? ' ' + d.stream : '') : ''),
       [d.starting_balance ? 'Brought-forward balance ' + kes(d.starting_balance) : null, d.billed_now ? 'Billed straight away' : null].filter(Boolean).join(' · '), { studentId: sid });
     case 'student_updated': {

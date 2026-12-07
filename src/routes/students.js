@@ -13,6 +13,7 @@
 const express = require('express');
 const { requireAuth, requireSameSchool, requireAdmin } = require('../middleware/auth');
 const { admitStudent, getAdmissionOptions } = require('../services/studentAdmission');
+const importer = require('../services/studentImport');
 
 const router = express.Router();
 router.use('/schools/:schoolId', requireAuth, requireSameSchool);
@@ -36,5 +37,15 @@ router.post('/schools/:schoolId/students', requireAdmin, async (req, res) => {
   }, { dry: b.dry === true, staffId: req.staff.staffId });
   res.json(result);
 });
+
+// Bulk import (admin only). The browser reads the file and sends its rows; see services/studentImport.js.
+//   POST .../students/import/analyze  {rows}                 -> heading row, column mapping, classes and streams
+//   POST .../students/import/check    {rows, mapping, ...}   -> what would happen to every row (saves nothing)
+//   POST .../students/import/commit   {rows, mapping, from, to, ...} -> admits the good rows of one batch
+//   POST .../students/import/finish   {added, skipped, failed}  -> one line in the activity log
+router.post('/schools/:schoolId/students/import/analyze', requireAdmin, async (req, res) => res.json(await importer.analyze(Number(req.params.schoolId), req.body || {})));
+router.post('/schools/:schoolId/students/import/check', requireAdmin, async (req, res) => res.json(await importer.check(Number(req.params.schoolId), req.body || {})));
+router.post('/schools/:schoolId/students/import/commit', requireAdmin, async (req, res) => res.json(await importer.commit(Number(req.params.schoolId), req.body || {}, { staffId: req.staff.staffId })));
+router.post('/schools/:schoolId/students/import/finish', requireAdmin, async (req, res) => res.json(await importer.finish(Number(req.params.schoolId), req.body || {}, { staffId: req.staff.staffId })));
 
 module.exports = router;

@@ -258,7 +258,7 @@ function findClash(existing, admissionNo) {
  *          optionalFees?: ['Lunch', 'Bus'], startingBalance? }
  * Returns { dry, student, contacts, optional_fees, starting_balance, term, billed } or throws an Error with .status.
  */
-async function admitStudent(schoolId, input, { dry = false, staffId = null } = {}, deps = {}) {
+async function admitStudent(schoolId, input, { dry = false, staffId = null, quiet = false } = {}, deps = {}) {
   const v = validateInput(input);
   let result;
   await inTransaction(deps, schoolId, dry, async (client) => {
@@ -347,7 +347,7 @@ async function admitStudent(schoolId, input, { dry = false, staffId = null } = {
     };
     return {};
   });
-  if (!dry) {
+  if (!dry && !quiet) {     // quiet: bulk import writes ONE summary line instead of one per student
     await logAudit({
       schoolId, staffId, action: 'student_admitted',
       detail: {

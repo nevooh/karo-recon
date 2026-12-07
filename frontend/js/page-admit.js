@@ -154,7 +154,7 @@ window.admLoad = async function () {
 function admRender() { const r = admEl('admRoot'); if (r) r.innerHTML = admBody(); admAfterRender(); }
 
 function admHead(sub) {
-  return '<div class="topbar"><div><h1>Admit student</h1><p class="sub">' + sub + '</p></div></div>';
+  return '<div class="topbar"><div><h1>Admit student</h1><p class="sub">' + sub + ' Have a whole class or school in a file? <a href="#" onclick="showView(\'import\');return false">Import it instead</a>.</p></div></div>';
 }
 function admBody() {
   if (live.staff.role !== 'admin') {

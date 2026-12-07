@@ -34,14 +34,16 @@ function plain(err, res, next) {
 const wrap = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { plain(e, res, next); } };
 
 // A text message costs real money, so one address can only ask for a limited number of codes (on top of the 3 an hour per phone).
+// Many parents share one mobile-network address (carrier NAT), so this is high enough that fee-deadline day does not lock a whole area out.
 const ipHits = new Map();
+const IP_CODES_PER_HOUR = Number(process.env.PARENT_OTP_IP_LIMIT) || 1000;   // change it in .env (PARENT_OTP_IP_LIMIT) without touching the code
 function ipLimited(ip) {
   const now = Date.now(), hour = 3600 * 1000;
   const hits = (ipHits.get(ip) || []).filter((t) => now - t < hour);
   hits.push(now);
   ipHits.set(ip, hits);
   if (ipHits.size > 5000) for (const [k, v] of ipHits) if (!v.some((t) => now - t < hour)) ipHits.delete(k);
-  return hits.length > 20;
+  return hits.length > IP_CODES_PER_HOUR;
 }
 
 router.post('/otp', wrap(async (req, res) => {

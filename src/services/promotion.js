@@ -129,6 +129,21 @@ async function getOrCreateStream(schoolId, classId, academicYearId, streamName, 
 
 /* ------------------------------------------------------------------ */
 /* Years must make sense before anything moves.                         */
+/**
+ * Makes sure an academic year and its 3 term slots exist (Term 1 is the one that matters for promotion). Safe to call again.
+ * Only the shared slots are made: no dates (each school sets its own), and it never becomes the platform's "current" year.
+ */
+async function ensureAcademicYear(year, db = pool) {
+  const y = Number(year);
+  if (!Number.isInteger(y) || y < 2000 || y > 2100) throw new Error('Not a valid year: ' + year);
+  await db.query('INSERT INTO academic_years (year, is_current) VALUES ($1, FALSE) ON CONFLICT (year) DO NOTHING', [y]);
+  const row = (await db.query('SELECT id, year FROM academic_years WHERE year = $1', [y])).rows[0];
+  for (const n of [1, 2, 3]) {
+    await db.query('INSERT INTO terms (academic_year_id, term_number, is_current) VALUES ($1, $2, FALSE) ON CONFLICT (academic_year_id, term_number) DO NOTHING', [row.id, n]);
+  }
+  return row;
+}
+
 async function checkYears(outgoingId, incomingId, db = pool) {
   const r = await db.query('SELECT id, year FROM academic_years WHERE id = ANY($1::int[])', [[Number(outgoingId), Number(incomingId)]]);
   const out = r.rows.find((y) => y.id === Number(outgoingId));
@@ -452,6 +467,6 @@ async function transferInStudent({ schoolId, admissionNo, fullName, classId, str
 
 module.exports = {
   promoteSchool, planPromotion, placeRepeaters, summarizePlan, buildDecisions, checkPromotionReady, SCHOOL_LOCK_KEY, checkYears, getPromotionRun, getSchoolActiveYear,
-  recordCurrentYearHistory, transferInStudent, admitStudents,
+  ensureAcademicYear, recordCurrentYearHistory, transferInStudent, admitStudents,
   markStudentTransferredOut, getNextClass, getPreviousClass, getRepeatStreamOptions, getOrCreateStream,
 };
